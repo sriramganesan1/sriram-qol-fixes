@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Sriram-QOL-fixes"
+version = "0.1.0"
+description = "Bulk Review: add/remove hotkey, grid, magic wand. Analysis: alignment buttons for all images."
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "scikit-image", "qtpy", "napari"]
+
+[project.entry-points."cellmatchr.slide_tools.v1"]
+sriram-qol-fixes = "sriram_qol_fixes.panel:create_dock"
+
+[tool.setuptools]
+packages = ["sriram_qol_fixes"]

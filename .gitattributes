@@ -1,0 +1,4 @@
+# the Windows starter needs Windows line endings, the Mac one must not have them
+*.cmd text eol=crlf
+*.command text eol=lf
+*.whl binary
