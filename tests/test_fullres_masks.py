@@ -120,6 +120,18 @@ def test_masks_fit_the_region(project):
         assert new.shape == inside.shape and (new != inside).mean() < 0.001
         assert abs(new.sum() / area - 1) < 0.001 < old.sum() / area - 1
         print(f"{sample}: area error before {old.sum() / area - 1:+.2%}, now {new.sum() / area - 1:+.3%}")
+    # the position table gives each ROI image's corner and size on the slide exactly, with the scripts' own formula
+    pos = pd.read_csv(run / fm.POSITIONS).set_index("project_name")
+    for sample, region in zip(truth, REGIONS):
+        p, (fh, fw) = pos.loc[sample], truth[sample][2].shape
+        sx = fw / (p.overview_bounding_box_x_max - p.overview_bounding_box_x_min)
+        sy = fh / (p.overview_bounding_box_y_max - p.overview_bounding_box_y_min)
+        x0, y0 = p.overview_bounding_box_x_min * sx, p.overview_bounding_box_y_min * sy
+        assert abs(x0 - p.crop_x) < 1e-6 and abs(y0 - p.crop_y) < 1e-6
+        # the crop starts at floor(outline in overview px); with the half-pixel convention the outline then starts
+        # 0.5 to 1.5 overview px inside it
+        for gap in (region[:, 1].min() - x0, region[:, 0].min() - y0):
+            assert 0.5 * 77 - 1 <= gap <= 1.5 * 77
     # a second call reuses the files; CellMatchR's own are untouched
     t = {f: os.stat(os.path.join(folder, f)).st_mtime_ns for f in os.listdir(folder)}
     fm.build_for_run(str(run), str(masks))

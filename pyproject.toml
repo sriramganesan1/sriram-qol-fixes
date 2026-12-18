@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "Sriram-QOL-fixes"
-version = "0.2.0"
+version = "0.2.1"
 description = "Bulk Review: add/remove hotkey, grid, magic wand. Analysis: full-resolution ROI masks, alignment buttons for all images."
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "scikit-image", "qtpy", "napari"]

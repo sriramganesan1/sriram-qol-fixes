@@ -1,4 +1,4 @@
-"""Full-resolution ROI masks for Analysis, rebuilt from the outlines CellMatchR already saved (v0.2.0).
+"""Full-resolution ROI masks for Analysis, rebuilt from the outlines CellMatchR already saved (v0.2.1).
 
 The problem. CellMatchR shows every slide as an overview 2,500 px wide, and saves each ROI's mask at THAT size
 (<name>_mask_overview.tif), while the ROI image is exported at full resolution. On Mambo's whole-slide scans
@@ -17,6 +17,10 @@ CellMatchR cuts the image with a fixed rule, so the exact mask can be drawn agai
 The new masks go into a separate folder, ROI_MASKS_FULL_RES, beside DONOTDELETE-MASK_FOR_VSI. No existing file is
 changed. Because they have the image's exact size, Analysis uses them pixel for pixel and asks nothing.
 
+Where each ROI sits on the slide goes into _roi_positions.csv in the segmentation run. Analysis writes that (as
+overview_bounding_box_*) only for small masks, and summarise_counts.py and medial_lateral.py need it. Same column names,
+but exact, with decimals: x_min * (image width / (x_max - x_min)) is the image's left edge in slide pixels.
+
 Checks, per ROI: the outline must agree with the saved small mask (so an edited mask is never replaced by an old
 outline), and the size must equal the segmented image's. If any ROI of a run fails, the whole run stays on
 CellMatchR's own masks and the reason is shown: half-and-half would measure regions by two different rules.
@@ -34,6 +38,7 @@ import numpy as np
 import tifffile
 
 SMALL, FULL = "DONOTDELETE-MASK_FOR_VSI", "ROI_MASKS_FULL_RES"
+POSITIONS = "_roi_positions.csv"
 RULE = 1                     # raised if the way masks are drawn ever changes, so old ones are redrawn
 AGREE = 0.80                 # least overlap (Dice) between the outline and the saved small mask
 _NAME = re.compile(r"^(?P<base>.+)_slice(?P<slice>\d+)_roi(?P<roi>\d+)(?P<rest>.*)_mask_overview\.tiff?$", re.I)
@@ -158,20 +163,35 @@ def samples_and_masks(run_folder, folder, channel):
     return out
 
 
+def write_positions(run_folder, rows):
+    import csv
+    out = os.path.join(run_folder, POSITIONS)
+    with open(_path(out + ".part"), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["project_name", "overview_bounding_box_x_min", "overview_bounding_box_x_max",
+                    "overview_bounding_box_y_min", "overview_bounding_box_y_max",
+                    "crop_x", "crop_y", "crop_width", "crop_height", "full_px_per_overview_px"])
+        for sample, (x, y, cw, ch), s in rows:
+            w.writerow([sample, *(repr(float(v)) for v in (x / s, (x + cw) / s, y / s, (y + ch) / s)), x, y, cw, ch, s])
+    os.replace(_path(out + ".part"), _path(out))
+
+
 def build_for_run(run_folder, folder, channel=0, progress=None):
     """Masks for every sample of a segmentation run. Returns (new folder, number, largest scale) or raises
     ValueError naming the first ROI that cannot be done."""
-    todo, scales = samples_and_masks(run_folder, folder, channel), []
+    todo, rows = samples_and_masks(run_folder, folder, channel), []
     if not todo:
         raise ValueError("no segmented image of this run has a drawn mask")
     for i, (sample, name, shape) in enumerate(todo):
         if progress:
             progress(i, len(todo), sample)
         try:
-            scales.append(build_one(folder, name, shape)[1])
+            scale = build_one(folder, name, shape)[1]
+            rows.append((sample, crop_box(*outline_and_meta(folder, name)[:2]), scale))
         except (OSError, KeyError, IndexError, TypeError, ValueError) as e:
             raise ValueError(f"{sample}: {e}") from e
-    return os.path.join(os.path.dirname(os.path.normpath(folder)), FULL), len(todo), max(scales)
+    write_positions(run_folder, rows)
+    return os.path.join(os.path.dirname(os.path.normpath(folder)), FULL), len(todo), max(r[2] for r in rows)
 
 
 # ---------------------------------------------------------------- in CellMatchR's launcher

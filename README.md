@@ -1,4 +1,4 @@
-# Sriram QOL fixes for CellMatchR (v0.2.0, 18 Dec 2026)
+# Sriram QOL fixes for CellMatchR (v0.2.1, 18 Dec 2026)
 
 Small additions to CellMatchR that change none of its files. Written by Claude (AI) at Sriram's request for Part II
 Project 36; CellMatchR itself is by its authors (szhang99-bu/CellMatchR). Reviewed by Sriram (can explain it): PENDING.
@@ -16,7 +16,7 @@ Also fixed in Bulk Review: the Yellow / Cyan / Magenta brushes now paint in thos
 ## Install (once per computer)
 0. Get the files: `git clone https://github.com/sriramganesan1/sriram-qol-fixes.git` (later: `git pull` in that folder, then
    **Update** in Plugin Manager if `dist/` has a newer wheel).
-1. CellMatchR > **Plugin Manager** > **Install** > `dist/sriram_qol_fixes-0.2.0-py3-none-any.whl` > **Enable**.
+1. CellMatchR > **Plugin Manager** > **Install** > `dist/sriram_qol_fixes-0.2.1-py3-none-any.whl` > **Enable**.
 2. Close CellMatchR. From now on open it with **Start CellMatchR with QOL fixes** (`.cmd` on Windows, `.command` on
    a Mac), kept in this folder next to `start_qol.py`. The first time it may ask for the CellMatchR folder.
 
@@ -39,14 +39,16 @@ only reaches Step 2, so a plugin cannot switch itself on in Steps 4 and 5. Needs
 | `sriram_qol_fixes/settings.py` | remembers choices in `~/.cellmatchr/sriram_qol_fixes.json` (keys can be changed there) |
 | `sriram_qol_fixes/panel.py` | the small "is it on?" panel Plugin Manager requires in Step 2 |
 
-## Full-resolution ROI masks (v0.2.0): why, and what changes
+## Full-resolution ROI masks (v0.2.1): why, and what changes
 CellMatchR shows every slide 2,500 px wide and saves each ROI's **mask** at that size. The ROI **image** is exported at full
 resolution, so cells and segmentation are not affected. On Mambo's whole-slide scans (172,000-217,000 px wide) one mask
 pixel covers 69-87 image pixels (about 18 um), and Analysis stretches the mask over the image. This is CellMatchR's own
 design and happens for hand-drawn ROIs too; it is not caused by Atlas Match.
 
 Before Analysis, the plugin redraws each mask at full size from the outline CellMatchR saved with decimals
-(`*_overview.geojson`), into `ROI_MASKS_FULL_RES` beside CellMatchR's own folder. No existing file changes.
+(`*_overview.geojson`), into `ROI_MASKS_FULL_RES` beside CellMatchR's own folder. No existing file changes. Each ROI's exact
+place on the slide goes into `_roi_positions.csv` in the segmentation run; `summarise_counts.py` and `medial_lateral.py`
+need it (versions of 18 Dec 2026 or later).
 **ROIs and segmentation do not have to be redone; Analysis does.**
 
 | Measured | CellMatchR's mask | Full-resolution mask |
