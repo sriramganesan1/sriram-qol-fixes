@@ -1,17 +1,12 @@
-"""Small settings file shared by all parts: ~/.cellmatchr/sriram_qol_fixes.json.
-A missing or damaged file just means the defaults. Written by Claude (AI) for P36, 17 Dec 2026."""
+"""Small settings file: ~/.cellmatchr/sriram_qol_fixes.json. A missing or damaged file just means the defaults.
+Written by Claude (AI) at Sriram's request, 17 Dec 2026."""
 import json
 import os
 from pathlib import Path
 
 PATH = Path.home() / ".cellmatchr" / "sriram_qol_fixes.json"
 DEFAULTS = {
-    "switch_key": "X",          # add cells <-> remove cells
     "wand_key": "W",
-    "grid_key": "G",
-    "grid_on": False,
-    "grid_square_px": 800,      # side of one grid square, in image pixels
-    "grid_tint": True,          # colour the squares that contain cells you painted
     "wand_tolerance": 55,       # %
     "wand_largest_px": 110,     # furthest a cell may reach from the click, in image pixels
 }

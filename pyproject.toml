@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "Sriram-QOL-fixes"
-version = "0.2.1"
-description = "Bulk Review: add/remove hotkey, grid, magic wand. Analysis: full-resolution ROI masks, alignment buttons for all images."
+version = "0.3.0"
+description = "Magic wand for CellMatchR's Bulk Review: click a cell to outline it."
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "scikit-image", "qtpy", "napari"]
 

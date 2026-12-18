@@ -1,21 +1,22 @@
-"""Bulk Review with three additions: a hotkey between adding and removing, the grid, and the magic wand.
+"""Bulk Review with a magic wand: click a cell and it is outlined.
 
 How it attaches: CellMatchR's own RoiEditorApp (cellmatchr/roi_editor.py) is used as it is, through a
 subclass. Nothing of CellMatchR is copied or changed; loading, saving, undo and the logs are all its own
 code. Wand selections go into the same "Add ROIs here" canvas as brush strokes, so Save, Ctrl+Z,
-protection of saved cells and the additions log treat them like anything painted by hand.
+protection of saved cells and the additions log treat them like anything painted by hand. CellMatchR's own T key
+(add <-> remove) returns to the wand if the wand was in use.
 
-Written by Claude (AI) for P36 at Sriram's request, 17 Dec 2026.
+Written by Claude (AI) at Sriram's request, 17 Dec 2026. 18 Dec: the add/remove hotkey, the grid and the Analysis
+parts were removed because CellMatchR now has its own.
 """
 import numpy as np
 from scipy import ndimage as ndi
 
 from . import __version__, settings, wand
-from .grid import Grid, saved_additions
 
 CLICK_PX = 5        # a press that moves less than this (screen px) is a click, more is a pan
 NEEDED = ("run", "_build_dock", "_load_sample", "_setup_canvas_pan", "_select_add_brush", "_select_eraser",
-          "_set_brush_colour", "_set_status", "_sync_tool_buttons")
+          "_set_brush_colour", "_set_status", "_sync_tool_buttons", "_toggle_correction_tool", "_undo_addition")
 
 
 def check(editor_class):
@@ -24,7 +25,7 @@ def check(editor_class):
 
 
 def with_fixes(Base):
-    """CellMatchR's editor class -> the same class with the additions."""
+    """CellMatchR's editor class -> the same class with the wand."""
 
     class QolRoiEditor(Base):
         def __init__(self, *args, **kwargs):
@@ -32,41 +33,27 @@ def with_fixes(Base):
             self._qol = settings.load()
             self._wand = False              # the wand is the chosen way of adding
             self._wand_last = None          # (row, col, label, applied) of the last click, for the slider
-            self._wand_btn = self._tol = self._tol_lbl = self._grid_box = self._grid_lbl = None
-            self._grid = None
-            self._qol_timer = None
+            self._wand_btn = self._tol = self._tol_lbl = None
 
         # ------------------------------------------------------------ set-up
         def _setup_canvas_pan(self):
             super()._setup_canvas_pan()     # run() calls this once the window, first image and dock exist
             self.viewer.mouse_drag_callbacks.append(self._wand_click)
-            self.viewer.camera.events.zoom.connect(self._grid.rescale)
-            keys = {self._qol["switch_key"]: self._switch_tool, self._qol["wand_key"]: self._toggle_wand,
-                    self._qol["grid_key"]: self._toggle_grid}
-            # on the layers too: the active layer's own keys come before the window's (X would otherwise
-            # swap napari's label and background, which silently turns the brush into an eraser)
+            # on the layers too: the active layer's own keys come before the window's
             for target in (self.viewer, self._add_lyr, self._erase_lyr):
-                for key, fn in keys.items():
-                    target.bind_key(key, lambda _=None, fn=fn: fn(), overwrite=True)
+                target.bind_key(self._qol["wand_key"], lambda _=None: self._toggle_wand(), overwrite=True)
             self._add_lyr.bind_key("[", lambda layer: self._size_key(layer, -1), overwrite=True)
             self._add_lyr.bind_key("]", lambda layer: self._size_key(layer, +1), overwrite=True)
-            self._after_stroke()
 
         def _build_dock(self):
-            from qtpy.QtCore import QSize, Qt, QTimer
-            from qtpy.QtWidgets import (QCheckBox, QGroupBox, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSlider,
-                                        QSizePolicy, QSpinBox, QVBoxLayout, QWidget)
+            from qtpy.QtCore import Qt
+            from qtpy.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout
             root = super()._build_dock()
             q = self._qol
             box = QGroupBox(f"Sriram QOL fixes {__version__}")
             lay = QVBoxLayout(box)
 
-            hint = QLabel(f"<b>{q['switch_key']}</b> switches add ↔ remove   ·   <b>{q['wand_key']}</b> wand   ·   "
-                          f"<b>{q['grid_key']}</b> grid")
-            hint.setWordWrap(True)
-            lay.addWidget(hint)
-
-            self._wand_btn = QPushButton("Magic wand: click a cell to outline it")
+            self._wand_btn = QPushButton(f"Magic wand ({q['wand_key']})")
             self._wand_btn.setCheckable(True)
             self._wand_btn.setStyleSheet(
                 "QPushButton { background:#4b3f8f; color:white; font-weight:bold; padding:8px; border-radius:5px; }"
@@ -88,95 +75,35 @@ def with_fixes(Base):
             lay.addLayout(row)
             self._tol_lbl.setText(f"Tolerance {self._tol.value()}%")
 
-            row = QHBoxLayout()
-            self._grid_box = QCheckBox("Grid")
-            self._grid_box.setChecked(q["grid_on"])
-            self._grid_box.toggled.connect(self._grid_changed)
-            size = QSpinBox()
-            size.setRange(100, 5000)
-            size.setSingleStep(100)
-            size.setValue(q["grid_square_px"])
-            size.setSuffix(" px")
-            size.setToolTip("Side of one square, in image pixels")
-            size.setKeyboardTracking(False)
-            size.valueChanged.connect(lambda v: self._grid_changed(square=v))
-            tint = QCheckBox("Frame the squares I have painted in")
-            tint.setChecked(q["grid_tint"])
-            tint.toggled.connect(lambda on: self._grid_changed(tint=on))
-            row.addWidget(self._grid_box)
-            row.addWidget(size, 1)
-            lay.addLayout(row)
-            lay.addWidget(tint)
-            self._grid_lbl = QLabel("")
-            lay.addWidget(self._grid_lbl)
-
             outer = root.layout()
             at = outer.indexOf(self._erase_btn)
             outer.insertWidget(at + 1 if at >= 0 else 0, box)
 
-            # strokes are watched on a timer: cheap, and no CellMatchR callback has to be replaced
-            self._qol_timer = QTimer(box)
-            self._qol_timer.timeout.connect(self._after_stroke)
-            self._qol_timer.start(400)
-
-            self._sample_lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)   # long names must not widen it
-
-            class Scroll(QScrollArea):      # opens at its natural width, but may be dragged narrower or shorter
-                def sizeHint(self):  # noqa: N802
-                    return QSize(root.minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width() + 30, 600)
-
-            scroll = Scroll()
-            scroll.setWidgetResizable(True)
-            scroll.setWidget(root)
-            scroll.setObjectName("qol_scroll")
-            scroll.setMinimumWidth(220)
-            holder = QWidget()
-            v = QVBoxLayout(holder)
-            v.setContentsMargins(0, 0, 0, 0)
-            v.addWidget(scroll)
-            return holder
+            return root
 
         def _load_sample(self, idx):
             first = self._add_lyr is None
             super()._load_sample(idx)
             if first:
-                # CellMatchR sets layer.color, which this napari ignores, so "Yellow" painted brown: use the
-                # colours of its own three buttons
+                # CellMatchR sets layer.color, which this napari ignores, so "Yellow" came out dark brown and wand
+                # outlines were hard to see: use the colours of CellMatchR's own three buttons
                 from napari.utils.colormaps import DirectLabelColormap
                 self._add_lyr.colormap = DirectLabelColormap(
                     color_dict={None: "transparent", 0: "transparent", 1: "#e6d800", 2: "#00e5e5", 3: "#e500e5"})
             self._wand_last = None
-            if self._grid is None:
-                self._grid = Grid(self.viewer)
-                self._grid.on, self._grid.tint = self._qol["grid_on"], self._qol["grid_tint"]
-                self._grid.square = self._qol["grid_square_px"]
-            self._refresh_grid_source()
             if self._wand:
                 self._use_wand()
-
-        def _refresh_grid_source(self):
-            import os
-            s = self.samples[self.idx]
-            self._grid.set_image(self._active_mask.shape, self._add_lyr.data,
-                                 saved_additions(os.path.dirname(s["mask"]), self.channel, self._active_mask))
 
         def _reset_after_save(self, mask):
             super()._reset_after_save(mask)
             self._wand_last = None
-            self._grid_stale = True         # the log of additions is written just after this
 
-        # ------------------------------------------------------------ hotkey: add <-> remove
-        def _switch_tool(self):
-            if self.viewer.layers.selection.active is self._erase_lyr:
-                if self._wand:
-                    self._use_wand()
-                else:
-                    self._select_add_brush()
-                self._set_status(f"ADD missed cells ({'wand' if self._wand else 'brush'}). "
-                                 f"{self._qol['switch_key']} switches to REMOVE.", colour="#9df5cf")
-            else:
-                self._select_eraser()
-                self._set_status(f"REMOVE saved objects. {self._qol['switch_key']} switches back to ADD.", colour="#ffb0bc")
+        # ------------------------------------------------------------ CellMatchR's T key: add <-> remove
+        def _toggle_correction_tool(self, _viewer=None):
+            wand = self._wand
+            super()._toggle_correction_tool(_viewer)
+            if wand and self.viewer.layers.selection.active is self._add_lyr:
+                self._use_wand(True)
 
         # ------------------------------------------------------------ magic wand
         def _wand_on(self):
@@ -248,7 +175,7 @@ def with_fixes(Base):
             canvas, saved = self._add_lyr.native, self._active_mask
             if not extend and label is None and (canvas[row, col] or (saved[row, col] and int(saved[row, col]) not in self._erase_ids)):
                 self._set_status("That cell is already outlined. Press "
-                                 f"{self._qol['switch_key']} to remove saved ones, Ctrl+Z to undo new ones.", colour="#fab387")
+                                 "T to remove saved ones, Ctrl+Z to undo new ones.", colour="#fab387")
                 return
             s = self._scale
             got = wand.select(np.asarray(self._raw_lyr.data), row // s, col // s, self._tol.value() / 100.0,
@@ -298,32 +225,6 @@ def with_fixes(Base):
         def _undo_addition(self, layer=None):
             self._wand_last = None
             super()._undo_addition(layer)
-
-        # ------------------------------------------------------------ grid
-        def _toggle_grid(self):
-            self._grid_box.setChecked(not self._grid_box.isChecked())
-
-        def _grid_changed(self, on=None, square=None, tint=None):
-            q = self._qol
-            q["grid_on"] = bool(on) if on is not None else q["grid_on"]
-            q["grid_square_px"] = int(square) if square is not None else q["grid_square_px"]
-            q["grid_tint"] = bool(tint) if tint is not None else q["grid_tint"]
-            settings.save(q)
-            self._grid.on, self._grid.square, self._grid.tint = q["grid_on"], q["grid_square_px"], q["grid_tint"]
-            self._grid.draw()
-            self._after_stroke()
-
-        def _after_stroke(self):
-            if self._grid is None or self._grid_lbl is None:
-                return
-            if getattr(self, "_grid_stale", False):
-                self._grid_stale = False
-                self._refresh_grid_source()
-            if not self._grid.on:
-                self._grid_lbl.setText("")
-                return
-            n, total = self._grid.refresh()
-            self._grid_lbl.setText(f"Painted in {n} of {total} squares")
 
     QolRoiEditor.__name__ = Base.__name__
     return QolRoiEditor

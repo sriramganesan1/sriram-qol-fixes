@@ -1,7 +1,7 @@
-"""Bulk Review additions in a real napari window, driven by real key presses and mouse events.
+"""The magic wand in a real napari window, driven by real key presses and mouse events.
 
 Makes a small segmentation run (stained "cells" on a grainy background, two images), opens it with
-CellMatchR's own editor class plus the additions, and checks the hotkey, wand, slider, undo, grid and that
+CellMatchR's own editor class plus the wand, and checks clicks, slider, undo, CellMatchR's own T key and that
 saving goes through CellMatchR's own code. Needs CELLMATCHR_SRC and a display (xvfb-run on Linux).
 Run: CELLMATCHR_SRC=/path/to/CellMatchR python -m pytest tests -s
 
@@ -113,14 +113,19 @@ def overlap(ed, cell):
     return (got & true).sum() / (got | true).sum()
 
 
-def test_hotkey_switches_add_and_remove(ed):
+def test_cellmatchr_keys_still_work(ed):
     act = lambda: ed.viewer.layers.selection.active  # noqa: E731
     assert act() is ed._add_lyr
-    press(ed, "X")
+    press(ed, "T")
     assert act() is ed._erase_lyr and ed._erase_btn.isChecked() and not ed._add_btn.isChecked()
-    press(ed, "X")
-    assert act() is ed._add_lyr and ed._add_btn.isChecked() and ed._add_lyr.selected_label == 1
-    assert str(ed._add_lyr.mode) == "paint"
+    press(ed, "T")                                     # the wand was never used: back to the brush
+    assert act() is ed._add_lyr and ed._add_btn.isChecked() and str(ed._add_lyr.mode) == "paint"
+    size = ed._add_lyr.brush_size
+    press(ed, "BracketRight")
+    assert ed._add_lyr.brush_size == size + 1
+    ed._grid_box.setChecked(True)                      # CellMatchR's own grid, with the wand attached
+    pump()
+    assert ed._grid_lines is not None and ed._grid_lines.visible
 
 
 def test_brush_still_paints(ed):
@@ -138,6 +143,7 @@ def test_wand_outlines_cells(ed):
         assert overlap(ed, k) > 0.75, (k, ed._status_lbl.text())
     n = ndi.label(ed._add_lyr.native > 0)[1]
     assert n == 3
+    assert np.allclose(ed._add_lyr.get_color(1)[:3], (230 / 255, 216 / 255, 0), atol=.02)      # yellow looks yellow
     click(ed, 300, 850)                                # bare background: nothing, with a reason
     assert ndi.label(ed._add_lyr.native > 0)[1] == 3
     click(ed, 800, 900)                                # a cell that is already saved
@@ -177,36 +183,23 @@ def test_drag_with_the_wand_pans(ed):
     pump()
 
 
-def test_hotkey_returns_to_the_wand(ed):
-    press(ed, "X")
+def test_t_returns_to_the_wand(ed):
+    press(ed, "T")
     assert ed.viewer.layers.selection.active is ed._erase_lyr
     click(ed, 800, 900)
     assert ed._erase_ids == {7}
-    press(ed, "X")
+    press(ed, "T")
     assert ed._wand_on()
 
 
-def test_grid(ed):
-    from sriram_qol_fixes.grid import LINES, TINT
-    press(ed, "G")
-    assert LINES in ed.viewer.layers and TINT in ed.viewer.layers
-    assert ed.viewer.layers.selection.active is ed._add_lyr and ed._wand_on()
-    ed._grid_changed(square=250)
-    # cells 0 (row 150, col 200), 1 (150, 420), 3 (460, 700) -> squares (0,0), (0,1), (1,2)
-    want = {(0, 0), (0, 1), (1, 2)}
-    assert set(map(tuple, np.argwhere(ed._grid.painted))) == want, ed._grid.painted
-    assert "Painted in 3 of 16" in ed._grid_lbl.text()
-    frame = ed.viewer.layers[TINT]
-    assert len(frame.data) == 4 * 3
-    width = frame.edge_width * ed.viewer.camera.zoom
-    ed.viewer.camera.zoom *= 5                         # zoomed in, the frame is no wider on screen
-    assert np.isclose(frame.edge_width * ed.viewer.camera.zoom, width)
-    ed.viewer.reset_view()
-    ext = ed.viewer.layers.extent.world
-    assert np.allclose(ext[1][-2:], 999.5, atol=1.5) and np.allclose(ext[0][-2:], -0.5, atol=1.5)
+def test_w_switches_between_wand_and_brush(ed):
+    press(ed, "W")
+    assert not ed._wand_on() and ed._add_btn.isChecked() and str(ed._add_lyr.mode) == "paint"
+    press(ed, "W")
+    assert ed._wand_on() and ed._wand_btn.isChecked()
 
 
-def test_save_goes_through_cellmatchr_and_the_grid_remembers(ed):
+def test_save_goes_through_cellmatchr(ed):
     s = ed.samples[0]
     ed._save_and_next()
     pump(0.6)
@@ -215,20 +208,13 @@ def test_save_goes_through_cellmatchr_and_the_grid_remembers(ed):
     assert 7 not in saved and len(np.unique(saved)) - 1 == 3
     assert len(open(os.path.join(s["path"], "_manual_additions_ch0.tsv")).readlines()) == 4
     assert os.path.exists(os.path.join(s["path"], "_manual_deletions_ch0.tsv"))
-    assert not ed._grid.painted.any()
     ed._prev()
     pump(0.6)
-    assert set(map(tuple, np.argwhere(ed._grid.painted))) == {(0, 0), (0, 1), (1, 2)}
-    press(ed, "G")
-    assert "QOL grid" not in ed.viewer.layers
+    assert ed.idx == 0 and ed._wand_on() and not ed._add_lyr.native.any()
 
 
-def test_panel_scrolls_on_a_small_screen(ed):
-    from qtpy.QtWidgets import QScrollArea
-    dock = ed.viewer.window._qt_window.findChild(QScrollArea, "qol_scroll")
-    assert dock is not None
-    win = ed.viewer.window._qt_window
-    win.resize(900, 520)
-    pump(0.3)
-    assert win.height() <= 620
-    assert dock.minimumWidth() <= 220 and dock.widget().height() > dock.height()     # it scrolls instead
+def test_panel_fits_a_laptop_screen(ed):
+    from qtpy.QtWidgets import QWidget
+    box = ed._wand_btn.parentWidget()
+    print("wand box height", box.sizeHint().height(), "| whole panel", box.parentWidget().minimumSizeHint().height())
+    assert isinstance(box, QWidget) and box.sizeHint().height() < 130

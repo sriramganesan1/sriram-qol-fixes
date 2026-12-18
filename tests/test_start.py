@@ -71,7 +71,7 @@ def test_install_start_and_disable(tmp_path):
     assert record["name"] == "Sriram QOL fixes"
     store.set_enabled("sriram-qol-fixes", True)
     out = start(home, run)
-    assert "on: Bulk Review (Step 4), ROI alignment (Step 5)" in out, out
+    assert "on: magic wand in Bulk Review (Step 4)" in out, out
     assert "run_bulk_review.py" in out and "WAND True" in out, out
     assert os.path.join("cellmatchr", "analysis.py") in out
     store.set_enabled("sriram-qol-fixes", False)
@@ -84,6 +84,5 @@ def test_changed_cellmatchr_falls_back():
     sys.path.insert(0, HERE)
     from types import SimpleNamespace
     from sriram_qol_fixes import bulk_review, launcher_hooks
-    done, skipped = launcher_hooks.install(SimpleNamespace(__file__=os.path.join(SRC, "cellmatchr", "launcher.py")))
-    assert done == [] and len(skipped) == 2
+    assert launcher_hooks.install(SimpleNamespace(__file__=os.path.join(SRC, "cellmatchr", "launcher.py"))) is False
     assert "_build_dock" in bulk_review.check(object)

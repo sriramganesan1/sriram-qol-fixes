@@ -1,6 +1,6 @@
 """Started by the launcher instead of cellmatchr/roi_editor.py, with the same arguments (see launcher_hooks.py).
 
-Opens CellMatchR's Bulk Review with the additions. If anything about this CellMatchR version does not fit,
+Opens CellMatchR's Bulk Review with the magic wand. If anything about this CellMatchR version does not fit,
 it opens CellMatchR's own Bulk Review unchanged and says why in the Terminal / log window.
 Written by Claude (AI) for P36, 17 Dec 2026."""
 import os
@@ -22,9 +22,9 @@ if "--redraw-added" not in sys.argv:       # that mode is a different CellMatchR
             print(f"[QOL] This CellMatchR version changed ({', '.join(missing)} not found): standard Bulk Review opened.")
         else:
             roi_editor.RoiEditorApp = bulk_review.with_fixes(roi_editor.RoiEditorApp)
-            print("[QOL] Bulk Review with Sriram QOL fixes.")
+            print("[QOL] Bulk Review with the magic wand.")
     except Exception:  # noqa: BLE001
-        print("[QOL] Additions could not be loaded; standard Bulk Review opened.\n" + traceback.format_exc())
+        print("[QOL] The wand could not be loaded; standard Bulk Review opened.\n" + traceback.format_exc())
 
 if __name__ == "__main__":
     roi_editor.main()

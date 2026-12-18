@@ -1,6 +1,6 @@
-"""The small panel Plugin Manager needs (Step 2, Slide Scanner > tool list). It only reports whether the fixes
-are on: they work in Steps 4 and 5, which CellMatchR's plugin interface (v1) does not reach.
-Written by Claude (AI) for P36, 17 Dec 2026."""
+"""The small panel Plugin Manager needs (Step 2, Slide Scanner > tool list). It only reports whether the wand is
+on: it works in Step 4, which CellMatchR's plugin interface (v1) does not reach.
+Written by Claude (AI) at Sriram's request, 17 Dec 2026."""
 import os
 
 from qtpy.QtCore import Qt
@@ -13,11 +13,10 @@ def create_dock(context):
     on = os.environ.get("SRIRAM_QOL_ACTIVE", "")
     text = QLabel(
         f"<b>Sriram QOL fixes {__version__}</b><br><br>"
-        + (f"On: {on}." if on else
+        + ("The magic wand is on." if on else
            "<b>Not on.</b> CellMatchR was opened with its normal icon. Close it and open it with "
            "<b>Start CellMatchR with QOL fixes</b>.")
-        + "<br><br><b>Step 4, Bulk Review</b>: X switches add / remove, W magic wand, G grid."
-          "<br><b>Step 5, Analysis</b>: ROI masks at full resolution; alignment buttons for all remaining images."
+        + "<br><br><b>Step 4, Bulk Review</b>: press W, then click a cell to outline it."
           "<br><br>There is nothing to do in this panel.")
     text.setWordWrap(True)
     text.setAlignment(Qt.AlignTop)
