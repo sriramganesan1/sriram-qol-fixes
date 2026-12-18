@@ -56,7 +56,8 @@ need it (versions of 18 Dec 2026 or later).
 | Area of atlas areas 11/14R/14C/25 at 77x (336 placements), median | +2.3 to +2.8% | reference |
 | Two simulated ROIs at 77x, cells counted by CellMatchR's Analysis (true 3,209 and 2,240) | 3,310 and 2,335 | 3,209 and 2,240 |
 
-Counts and areas fall together, so **density changes much less than counts**. Use the same masks for every animal.
+Counts and areas fall together, so **density changes much less than counts**. On 74 real
+Eskimo ROIs (10-19x) the small masks changed area and counts by 0.4% and pooled density by 0.01%.
 If any ROI of a run cannot be redrawn (outline file missing, mask edited since, size differs), the whole run stays on
 CellMatchR's masks and the log says why. By hand: `python sriram_qol_fixes/fullres_masks.py "<project>/VSI_Converted_TIFF"`.
 
