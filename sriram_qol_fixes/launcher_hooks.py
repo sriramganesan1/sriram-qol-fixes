@@ -1,6 +1,7 @@
 """Attach the fixes to CellMatchR's launcher, in memory only: no CellMatchR file is changed.
 
   Step 4  the launcher starts run_bulk_review.py where it would start roi_editor.py (same arguments)
+  Step 5  ROI masks are redrawn at full resolution before Analysis (fullres_masks.py)
   Step 5  the alignment window gets its two "for all remaining" buttons (alignment.py)
 Each part is checked first and skipped, with a message, if this CellMatchR version does not have what it needs.
 Written by Claude (AI) for P36, 17 Dec 2026."""
@@ -34,6 +35,12 @@ def install(launcher):
         from . import alignment
         alignment.install(launcher)
         done.append("ROI alignment (Step 5)")
+        if hasattr(app, "_converter_roi_paths") and hasattr(app, "_set_roi_mask_folder"):
+            from . import fullres_masks
+            fullres_masks.install(launcher)         # after alignment: it runs first, and then nothing needs reviewing
+            done.append("full-resolution ROI masks (Step 5)")
+        else:
+            skipped.append("full-resolution ROI masks (Step 5)")
     except Exception:  # noqa: BLE001
         print("[QOL] " + traceback.format_exc(limit=1))
         skipped.append("ROI alignment (Step 5)")

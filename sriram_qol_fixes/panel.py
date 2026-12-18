@@ -17,7 +17,7 @@ def create_dock(context):
            "<b>Not on.</b> CellMatchR was opened with its normal icon. Close it and open it with "
            "<b>Start CellMatchR with QOL fixes</b>.")
         + "<br><br><b>Step 4, Bulk Review</b>: X switches add / remove, W magic wand, G grid."
-          "<br><b>Step 5, ROI alignment</b>: buttons for all remaining images."
+          "<br><b>Step 5, Analysis</b>: ROI masks at full resolution; alignment buttons for all remaining images."
           "<br><br>There is nothing to do in this panel.")
     text.setWordWrap(True)
     text.setAlignment(Qt.AlignTop)

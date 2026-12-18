@@ -122,7 +122,8 @@ def make_dialog(Dialog, state):
             ttk.Button(row, text="Use whole image for all remaining",
                        command=lambda: all_of("whole", whole)).pack(side="right", padx=6)
             note = ("Shown because " + self._reason + "." if self._reason else
-                    "For all: images whose mask does not clearly fit are still shown one by one.")
+                    "For all: images whose mask does not clearly fit are still shown one by one. "
+                    "Whole image ignores your outline: cells outside the region are counted too.")
             tk.Label(self, text=note, bg=bg, fg="#f9e2af" if self._reason else "#a6adc8", wraplength=720,
                      justify="left").pack(anchor="w", pady=(6, 0))
 
